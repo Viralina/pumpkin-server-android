@@ -99,6 +99,7 @@ window.ppOnLang = function () {
   try { renderBackups(); } catch (e) {}
   try { renderHomeInfo(); } catch (e) {}
   try { paintNet(); } catch (e) {}
+  try { renderPerf(); } catch (e) {}
 };
 function applyTheme() {
   document.documentElement.dataset.theme = S.theme;

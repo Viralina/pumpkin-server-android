@@ -28,6 +28,7 @@ paintConn();
 setTab('home');
 renderPlayers();
 renderBackups();
+renderPerf();
 
 bootstrap();
 startNet();
@@ -52,3 +53,6 @@ setInterval(() => {
     if ($('#hUptime')) $('#hUptime').textContent = u;
   }
 }, 1000);
+
+/* CPU/RAM history: 60 samples at 3 s (~3 minutes). */
+setInterval(perfSample, PERF_EVERY);

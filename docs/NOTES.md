@@ -3,7 +3,7 @@
 This document covers things that are not always obvious from the code: how to build, features
 hidden in the native menu, the security model, and a checklist before publishing the repo.
 
-App version: **1.2.0** (`versionCode` 7). Do not bump the version without changing
+App version: **1.3.0** (`versionCode` 8). Do not bump the version without changing
 `build.sh` and `app/build.gradle.kts` together.
 
 ## Architecture at a glance
@@ -179,6 +179,10 @@ These two addresses are deliberately separate:
   not get stuck.
 - A rebase is only scheduled when the panel address actually changes (e.g. loopback → LAN or the
   reverse); enabling the panel at the same address does not reload the page.
+- `/api/status` also returns `panelOnline`, `panelHost`, and `panelPort` (the address the listener is
+  really bound to). The in-app toggle follows that value, so turning the web panel off from a
+  browser updates the APK screen too (and vice versa). A short guard after a toggle ignores stale
+  status echoes while the `PUT /api/settings` is still in flight.
 
 ## Console UX
 
@@ -245,7 +249,7 @@ dropdowns, segmented controls, the sidebar, and the tab bar in all themes.
 
 ## Checklist before publishing to GitHub
 
-- [ ] `versionName` stays `1.2.0`, `versionCode` 7 (or change both together).
+- [ ] `versionName` stays `1.3.0`, `versionCode` 8 (or change both together).
 - [ ] `app/src/main/assets/index.html` is regenerated from `panel/` (`bash tools/bundle-panel.sh`).
 - [ ] No tokens/keystores/personal paths in the repo (`git status`, `git grep -i token`).
 - [ ] The README explains both variants (plain and full) and the internet requirement for downloads.

@@ -41,6 +41,10 @@ final class ApiServer {
     private volatile ServerSocket ss;
     private volatile boolean running;
     private volatile byte[] uiBytes;
+    /* Address the listener is actually bound to (may be loopback even when the
+       panelOnline setting is on, e.g. after a failed LAN bind). */
+    private volatile String boundHost = "127.0.0.1";
+    private volatile int boundPort = 0;
 
     private static final class Sse {
         final OutputStream out;
@@ -96,6 +100,16 @@ final class ApiServer {
         }
         socket.bind(addr, 50);
         ss = socket;
+        boundHost = socket.getInetAddress() != null ? socket.getInetAddress().getHostAddress() : host;
+        boundPort = socket.getLocalPort();
+    }
+
+    String boundHost() {
+        return boundHost;
+    }
+
+    int boundPort() {
+        return boundPort;
     }
 
     private void closeListener() {
@@ -124,7 +138,7 @@ final class ApiServer {
                     Thread accept = new Thread(this::acceptLoop, "api-accept");
                     accept.setDaemon(true);
                     accept.start();
-                    pk.pushLog("[panel] pindah listen ke " + st.host() + ":" + st.port(), "panel");
+                    pk.pushLog("[panel] pindah listen ke " + boundHost + ":" + boundPort, "panel");
                 } catch (Exception e) {
                     pk.pushLog("[panel] gagal listen: " + e.getMessage(), "panel");
                 }

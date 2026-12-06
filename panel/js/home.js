@@ -46,9 +46,149 @@ function renderHomeInfo() {
   ).join('');
 }
 
+/* ============================ performance history ============================ */
+const PERF_MAX = 60;
+const PERF_EVERY = 3000;
+const ppText = (s) => (typeof ppT === 'function' ? ppT(s) : s);
+
+/* One sample every 3 s. A stopped server or an offline panel stores nulls so the
+   chart shows a gap instead of a fake flat line. */
+function perfSample() {
+  const st = S.status;
+  if (!st) return;
+  const fresh = S.online && S.statusAt && (Date.now() - S.statusAt < PERF_EVERY * 3);
+  const live = !!(st.running && fresh);
+  S.perf.push({ t: Date.now(), cpu: live ? (st.cpu || 0) : null, mem: live ? (st.mem || 0) : null });
+  if (S.perf.length > PERF_MAX) S.perf.splice(0, S.perf.length - PERF_MAX);
+  renderPerf();
+}
+
+function perfStat(arr) {
+  if (!arr.length) return null;
+  let min = arr[0], max = arr[0], sum = 0;
+  arr.forEach((v) => { if (v < min) min = v; if (v > max) max = v; sum += v; });
+  return { min: min, max: max, avg: sum / arr.length };
+}
+
+function renderPerf() {
+  const box = $('#perfChart');
+  const rows = $('#perfRows');
+  const state = $('#perfState');
+  if (!box) return;
+  const samples = S.perf || [];
+  const cpuVals = [], memVals = [];
+  samples.forEach((s) => {
+    if (s.cpu !== null && s.cpu !== undefined) cpuVals.push(s.cpu);
+    if (s.mem !== null && s.mem !== undefined) memVals.push(s.mem);
+  });
+  const cs = perfStat(cpuVals), ms = perfStat(memVals);
+
+  /* state chip follows the live status, not the historical peak */
+  const running = !!(S.status && S.status.running);
+  const cpuNow = running ? (S.status.cpu || 0) : 0;
+  const memNow = running ? (S.status.mem || 0) : 0;
+  let label = 'Offline', cls = 'off';
+  if (running) {
+    if (cpuNow > 80 || memNow > 700) { label = 'Kritis'; cls = 'crit'; }
+    else if (cpuNow > 60) { label = 'Tinggi'; cls = 'warn'; }
+    else { label = 'Normal'; cls = 'ok'; }
+  }
+  if (state) {
+    state.textContent = ppText(label);
+    state.className = 'chip perf-state ' + cls;
+  }
+
+  if (!cs || !ms) {
+    box.innerHTML = '<div class="empty"><div><svg class="ic"><use href="#i-cpu"/></svg>' +
+      '<div>' + esc(ppText('Belum ada sampel')) + '</div></div></div>';
+    if (rows) rows.innerHTML = '';
+    return;
+  }
+
+  const W = 320, H = 128, pad = 6;
+  const n = samples.length;
+  const X = (i) => pad + (i * (W - 2 * pad)) / Math.max(1, n - 1);
+  const yCpu = (v) => H - pad - (Math.min(100, Math.max(0, v)) / 100) * (H - 2 * pad);
+  const ramMax = Math.max(512, Math.ceil(ms.max / 128) * 128);
+  const yRam = (v) => H - pad - (Math.min(ramMax, Math.max(0, v)) / ramMax) * (H - 2 * pad);
+  const line = (key, yFn) => {
+    let d = '', open = false;
+    samples.forEach((s, i) => {
+      const v = s[key];
+      if (v === null || v === undefined) { open = false; return; }
+      d += (open ? 'L' : 'M') + X(i).toFixed(1) + ',' + yFn(v).toFixed(1) + ' ';
+      open = true;
+    });
+    return d;
+  };
+  const lastValid = (key) => {
+    for (let i = samples.length - 1; i >= 0; i--) if (samples[i][key] !== null && samples[i][key] !== undefined) return i;
+    return -1;
+  };
+  const root = getComputedStyle(document.documentElement);
+  const A = (S.accent || root.getPropertyValue('--accent').trim() || '#22c55e');
+  const B = root.getPropertyValue('--blue').trim() || '#4da3ff';
+  const dotC = (key, yFn, color) => {
+    const i = lastValid(key);
+    if (i < 0) return '';
+    return '<circle cx="' + X(i).toFixed(1) + '" cy="' + yFn(samples[i][key]).toFixed(1) + '" r="2.6" fill="' + color + '"/>';
+  };
+  const grid = [0.25, 0.5, 0.75].map((f) =>
+    '<line x1="' + pad + '" y1="' + (pad + f * (H - 2 * pad)).toFixed(1) + '" x2="' + (W - pad) + '" y2="' + (pad + f * (H - 2 * pad)).toFixed(1) + '" stroke="rgba(255,255,255,.06)" stroke-width="1"/>'
+  ).join('');
+  const threshold = '<line x1="' + pad + '" y1="' + yCpu(80).toFixed(1) + '" x2="' + (W - pad) + '" y2="' + yCpu(80).toFixed(1) + '" stroke="' + B + '" stroke-opacity=".25" stroke-width="1" stroke-dasharray="3 4"/>';
+
+  box.innerHTML =
+    '<div class="perf-legend"><span class="cpu"><i></i>CPU 0\u2013100%</span>' +
+    '<span class="ram"><i></i>RAM 0\u2013' + ramMax + ' MB</span></div>' +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">' +
+    grid + threshold +
+    '<path d="' + line('cpu', yCpu) + '" fill="none" stroke="' + A + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<path d="' + line('mem', yRam) + '" fill="none" stroke="' + B + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>' +
+    dotC('cpu', yCpu, A) + dotC('mem', yRam, B) +
+    '</svg>';
+
+  if (rows) {
+    rows.innerHTML =
+      '<div class="perf-row"><span class="pk">CPU</span><span class="pv">min ' + Math.round(cs.min) + '% \u00b7 avg ' + Math.round(cs.avg) + '% \u00b7 peak ' + Math.round(cs.max) + '%</span></div>' +
+      '<div class="perf-row"><span class="pk">RAM</span><span class="pv">min ' + Math.round(ms.min) + ' MB \u00b7 avg ' + Math.round(ms.avg) + ' MB \u00b7 peak ' + Math.round(ms.max) + ' MB</span></div>';
+  }
+}
+
+function setDelta(sel, v, unit) {
+  const el = $(sel);
+  if (!el) return;
+  if (v === null || v === undefined || !isFinite(v)) { el.textContent = '\u2014'; el.className = 'hdelta'; return; }
+  const n = Math.round(v);
+  el.textContent = (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n) + unit;
+  el.className = 'hdelta' + (n > 0 ? ' up' : n < 0 ? ' down' : '');
+}
+
+function updateNavPlayers() {
+  const n = (S.status && S.status.running && S.status.players) ? (S.status.players.count || 0) : 0;
+  const txt = n > 99 ? '99+' : String(n);
+  ['#navPlayers', '#tabPlayers'].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.hidden = n <= 0;
+    el.textContent = txt;
+  });
+}
+
+function sceneWipe() {
+  const w = $('#sceneWipe');
+  if (!w) return;
+  w.classList.remove('run');
+  void w.offsetWidth;
+  w.classList.add('run');
+}
+
 function setStatus(st) {
   const prev = S.status;
   S.status = st;
+  const now = Date.now();
+  const dtPrev = S.statusAt ? Math.round((now - S.statusAt) / 1000) : null;
+  S.statusAt = now;
   const running = !!st.running;
   const ip = st.ip || '127.0.0.1';
   const jp = (st.ports && st.ports.java) || 25565;
@@ -86,6 +226,27 @@ function setStatus(st) {
   $('#hPlayers').textContent = running ? (st.players ? st.players.count : 0) : '—';
   $('#hCpu').innerHTML = (running ? (st.cpu || 0) : '—') + ' <small>%</small>';
   $('#hRam').innerHTML = (running ? (st.mem || 0) : '—') + ' <small>MB</small>';
+
+  /* trend deltas + threshold colors (same limits as renderTips) */
+  if (prev) {
+    const pc = (prev.players && prev.players.count) || 0;
+    const cc = (st.players && st.players.count) || 0;
+    setDelta('#dPlayers', running ? cc - pc : null, '');
+    setDelta('#dCpu', running && prev.running ? (st.cpu || 0) - (prev.cpu || 0) : null, '%');
+    setDelta('#dRam', running && prev.running ? (st.mem || 0) - (prev.mem || 0) : null, ' MB');
+    setDelta('#dUptime', running && prev.running ? dtPrev : null, ' s');
+  } else {
+    setDelta('#dPlayers', null);
+    setDelta('#dCpu', null);
+    setDelta('#dRam', null);
+    setDelta('#dUptime', null);
+  }
+  const cpuNow = running ? (st.cpu || 0) : 0;
+  const memNow = running ? (st.mem || 0) : 0;
+  const hsCpu = $('#hsCpu'), hsRam = $('#hsRam');
+  if (hsCpu) hsCpu.className = 'hstat' + (running ? (cpuNow > 80 ? ' crit' : cpuNow > 60 ? ' warn' : '') : '');
+  if (hsRam) hsRam.className = 'hstat' + (running && memNow > 700 ? ' crit' : '');
+
   const world = $('#sWorld');
   if (world) world.innerHTML = (st.worldMB || 0) + ' <small>MB</small>';
   const worldBar = $('#sWorldBar');
@@ -94,14 +255,27 @@ function setStatus(st) {
   if (worldLbl) worldLbl.textContent = st.worldMB ? (st.worldMB + ' MB dipakai world ' + ((st.world && st.world.name) || 'world')) : 'Belum dihitung';
 
   $('#pillMotd').lastElementChild.textContent = st.motd || 'Tanpa MOTD';
+  /* Follow the backend: turning the web panel off from another device (browser)
+     must also turn this toggle off. Skipped briefly while a toggle is in flight. */
+  S.panelActualHost = st.panelHost || '';
+  S.panelActualPort = st.panelPort || 0;
+  if (Date.now() > (S.panelSyncUntil || 0) && typeof st.panelOnline === 'boolean' && st.panelOnline !== S.panelOnline) {
+    S.panelOnline = st.panelOnline;
+    if (typeof syncPanelOnline === 'function') syncPanelOnline();
+  }
   renderHostPick(st);
   renderTips(st);
+  updateNavPlayers();
+
+  if (!S.perf.length) perfSample();
+  else if (prev && prev.running !== running) renderPerf();
 
   if (S.tab === 'home') paintPageSub();
   paintConn();
   updateHomeLogs();
   $('#backupHint').textContent = st.worldMB ? '~' + st.worldMB + ' MB' : 'tar.gz';
   if (!prev || prev.running !== running) {
+    if (prev && prev.running !== running) sceneWipe();
     if (running && !prev) toast('Server berjalan');
     if (!running && prev && prev.running) toast('Server berhenti', 'err');
   }
@@ -169,35 +343,6 @@ function startNet() {
   }, NET_MS);
 }
 
-function renderSpark(metrics) {
-  const box = $('#spark');
-  if (!metrics.length) {
-    box.innerHTML = '<div class="empty" style="height:100%;display:grid;place-items:center"><div><svg class="ic"><use href="#i-cpu"/></svg><div>Belum ada sampel</div></div></div>';
-    return;
-  }
-  const W = 320, H = 100, pad = 6;
-  const cpu = metrics.map((m) => Math.max(0, m.cpu || 0));
-  const mem = metrics.map((m) => Math.max(0, m.mem || 0));
-  const maxC = Math.max(10, ...cpu), maxM = Math.max(10, ...mem);
-  const n = metrics.length;
-  const X = (i) => pad + (i * (W - 2 * pad)) / Math.max(1, n - 1);
-  const YC = (v) => H - pad - (v / maxC) * (H - 2 * pad);
-  const YM = (v) => H - pad - (v / maxM) * (H - 2 * pad);
-  const line = (arr, y) => arr.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
-  const area = (arr, y) => line(arr, y) + ' L' + X(n - 1).toFixed(1) + ',' + (H - pad) + ' L' + X(0).toFixed(1) + ',' + (H - pad) + ' Z';
-  const A = S.accent || '#22c55e', B = '#55ffff';
-  box.innerHTML =
-    '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="100%" preserveAspectRatio="none">' +
-    '<defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + A + '" stop-opacity=".35"/><stop offset="1" stop-color="' + A + '" stop-opacity="0"/></linearGradient>' +
-    '<linearGradient id="gB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + B + '" stop-opacity=".25"/><stop offset="1" stop-color="' + B + '" stop-opacity="0"/></linearGradient></defs>' +
-    '<g stroke="rgba(255,255,255,.05)" stroke-width="1"><line x1="0" y1="' + (H / 3) + '" x2="' + W + '" y2="' + (H / 3) + '"/><line x1="0" y1="' + (2 * H / 3) + '" x2="' + W + '" y2="' + (2 * H / 3) + '"/></g>' +
-    '<path d="' + area(mem, YM) + '" fill="url(#gB)"/>' +
-    '<path d="' + area(cpu, YC) + '" fill="url(#gA)"/>' +
-    '<path d="' + line(mem, YM) + '" fill="none" stroke="' + B + '" stroke-width="1.8" stroke-linejoin="round" opacity=".8"/>' +
-    '<path d="' + line(cpu, YC) + '" fill="none" stroke="' + A + '" stroke-width="2" stroke-linejoin="round"/>' +
-    '</svg>';
-}
-
 /* ============================== logs ============================== */
 function logMatches(e) {
   if (S.level !== 'ALL' && (e.level || '') !== S.level) return false;
@@ -262,7 +407,14 @@ function updateHomeLogs() {
   if (hint) hint.textContent = S.logs.length ? (S.logs.length + ' baris log di Console') : 'Menunggu aktivitas…';
 }
 function updateNavDot() {
-  const d = $('#navDot');
-  if (d) d.hidden = S.tab === 'console' || S.logSeen === 0;
+  const n = S.logSeen || 0;
+  const show = S.tab !== 'console' && n > 0;
+  const txt = n > 99 ? '99+' : String(n);
+  ['#navDot', '#tabDot'].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.hidden = !show;
+    el.textContent = txt;
+  });
 }
 

@@ -15,11 +15,15 @@ function syncPanelOnline() {
     st.__ppSrc = raw;
     st.textContent = (window.ppT && window.ppT(raw)) || raw;
     if (st.firstChild) st.firstChild.__ppSrc = raw;
+    /* Small truth check: where the listener really is (loopback vs LAN). */
+    st.title = S.panelActualHost ? fmtAddr(S.panelActualHost, S.panelActualPort) : '';
   }
   paintNet();
 }
 async function setPanelOnline(on) {
   const prev = S.panelOnline;
+  /* Status polls may still carry the old value for a moment after the PUT. */
+  S.panelSyncUntil = Date.now() + 6000;
   S.panelOnline = on;
   syncPanelOnline();
   if (!on) {

@@ -38,6 +38,10 @@ const S = {
   backups: [], settings: null, online: false, es: null,
   level: 'ALL', q: '', autoscroll: LS.get('pp.autoscroll', true), ipFamily: LS.get('pp.ipFamily', 'ipv4'), srvFamily: LS.get('pp.srvFamily', ''), hostMode: LS.get('pp.hostMode', ''), hostCustom: LS.get('pp.hostCustom', ''), paths: {},
   panelOnline: false, serverBind: null, srvMode: '', srvCustom: LS.get('pp.srvCustom', ''), srvEditing: false,
+  /* While a panel-web toggle is in flight, ignore status echoes of the old value. */
+  panelSyncUntil: 0,
+  /* Address the listener is really bound to, from /api/status. */
+  panelActualHost: '', panelActualPort: 0,
   theme: LS.get('pp.theme', 'dark'),
   accent: (function () {
     const a = String(LS.get('pp.accent', '') || '').trim().toLowerCase();
@@ -50,7 +54,10 @@ const S = {
      does not make /api/logs replay old lines, and so later lines are still detected. */
   logCursor: 0,
   /* Signatures of the file-fallback lines (id=0) in the latest poll, to avoid replay. */
-  logFileSeen: {}
+  logFileSeen: {},
+  /* CPU/RAM history, one sample every 3 s (null values become gaps in the chart). */
+  perf: [],
+  statusAt: 0
 };
 
 /* Token from the server (embedded in the page) or ?token= in the URL. */

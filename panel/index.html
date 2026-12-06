@@ -105,9 +105,9 @@
     </div>
     <div class="nav-label">Menu</div>
     <a class="nav-item active" data-tab="home"><svg class="ic"><use href="#i-home"/></svg><span>Ringkasan</span></a>
-    <a class="nav-item" data-tab="console"><svg class="ic"><use href="#i-term"/></svg><span>Console</span><span class="badge-dot" id="navDot" hidden></span></a>
+    <a class="nav-item" data-tab="console"><svg class="ic"><use href="#i-term"/></svg><span>Console</span><span class="badge-count" id="navDot" hidden>0</span></a>
     <a class="nav-item" data-tab="config"><svg class="ic"><use href="#i-sliders"/></svg><span>Konfigurasi</span></a>
-    <a class="nav-item" data-tab="players"><svg class="ic"><use href="#i-users"/></svg><span>Pemain</span></a>
+    <a class="nav-item" data-tab="players"><svg class="ic"><use href="#i-users"/></svg><span>Pemain</span><span class="badge-count" id="navPlayers" hidden>0</span></a>
     <a class="nav-item" data-tab="more"><svg class="ic"><use href="#i-more"/></svg><span>Pengaturan</span></a>
     <div class="side-foot">
       <div class="side-conn"><span class="dot" id="sideDot"></span><span id="sideConn">Menghubungkan…</span></div>
@@ -155,15 +155,16 @@
             <div class="hero-ver"><span class="pill accent" id="heroVer">Pumpkin</span></div>
           </div>
           <div class="hero-stats">
-            <div class="hstat"><div class="k">Uptime</div><div class="v" id="hUptime">—</div></div>
-            <div class="hstat"><div class="k">Pemain</div><div class="v" id="hPlayers">—</div></div>
-            <div class="hstat"><div class="k">CPU</div><div class="v" id="hCpu">—<small>%</small></div></div>
-            <div class="hstat"><div class="k">RAM</div><div class="v" id="hRam">—<small>MB</small></div></div>
+            <div class="hstat" id="hsUptime"><div class="k">Uptime</div><div class="v" id="hUptime">—</div><div class="hdelta" id="dUptime">—</div></div>
+            <div class="hstat" id="hsPlayers"><div class="k">Pemain</div><div class="v" id="hPlayers">—</div><div class="hdelta" id="dPlayers">—</div></div>
+            <div class="hstat" id="hsCpu"><div class="k">CPU</div><div class="v" id="hCpu">—<small>%</small></div><div class="hdelta" id="dCpu">—</div></div>
+            <div class="hstat" id="hsRam"><div class="k">RAM</div><div class="v" id="hRam">—<small>MB</small></div><div class="hdelta" id="dRam">—</div></div>
           </div>
           <div class="hero-actions">
             <button class="btn btn-primary btn-lg" id="btnPower"><svg class="ic"><use href="#i-play"/></svg><span>Mulai server</span></button>
             <button class="btn btn-lg btn-soft btn-restart" id="btnRestart"><svg class="ic"><use href="#i-restart"/></svg><span>Restart</span></button>
           </div>
+          <div class="scene-wipe" id="sceneWipe" aria-hidden="true"></div>
         </div>
 
         <div class="card mt">
@@ -213,6 +214,16 @@
             <div class="card-h"><h3><svg class="ic" style="width:17px;height:17px"><use href="#i-shield"/></svg>Saran</h3><p>Berdasarkan kondisi server</p></div>
             <div class="tips" id="homeTips"></div>
           </div>
+        </div>
+
+        <div class="card mt" id="perfCard">
+          <div class="card-h">
+            <h3><svg class="ic" style="width:17px;height:17px"><use href="#i-cpu"/></svg>Riwayat performa</h3>
+            <p>60 sampel · 3 dtk · jeda saat offline</p>
+            <span class="chip perf-state off" id="perfState">Offline</span>
+          </div>
+          <div class="perf-chart" id="perfChart"></div>
+          <div class="perf-rows" id="perfRows"></div>
         </div>
 
         <div class="quick">
@@ -606,9 +617,9 @@
     <!-- ============================ tabbar ============================ -->
     <nav class="tabbar">
       <a class="tab active" data-tab="home"><span class="tab-ico"><svg class="ic"><use href="#i-home"/></svg></span><span>Beranda</span></a>
-      <a class="tab" data-tab="console"><span class="tab-ico"><svg class="ic"><use href="#i-term"/></svg></span><span>Console</span></a>
+      <a class="tab" data-tab="console"><span class="tab-ico"><svg class="ic"><use href="#i-term"/></svg><span class="tab-badge" id="tabDot" hidden>0</span></span><span>Console</span></a>
       <a class="tab" data-tab="config"><span class="tab-ico"><svg class="ic"><use href="#i-sliders"/></svg></span><span>Config</span></a>
-      <a class="tab" data-tab="players"><span class="tab-ico"><svg class="ic"><use href="#i-users"/></svg></span><span>Pemain</span></a>
+      <a class="tab" data-tab="players"><span class="tab-ico"><svg class="ic"><use href="#i-users"/></svg><span class="tab-badge" id="tabPlayers" hidden>0</span></span><span>Pemain</span></a>
       <a class="tab" data-tab="more"><span class="tab-ico"><svg class="ic"><use href="#i-more"/></svg></span><span>Lainnya</span></a>
     </nav>
   </div>

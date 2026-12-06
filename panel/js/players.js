@@ -32,6 +32,7 @@ function renderOnlineList() {
 }
 function renderPlayers() {
   renderOnlineList();
+  if (typeof updateNavPlayers === 'function') updateNavPlayers();
   const P = S.players || {};
   const ops = P.ops || [], wl = P.whitelist || [], known = P.known || [];
 

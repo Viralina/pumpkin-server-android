@@ -623,6 +623,13 @@ final class Pumpkin {
         JSONObject o = new JSONObject();
         J.p(o, "ok", true);
         J.p(o, "name", st.name());
+        /* Panel web state: the saved toggle AND where the listener really is.
+           Without this the in-app UI kept a stale "online" after another client
+           turned the web panel off. */
+        J.p(o, "panelOnline", st.panelOnline());
+        ApiServer apiSrv = api;
+        J.p(o, "panelHost", apiSrv != null ? apiSrv.boundHost() : "127.0.0.1");
+        J.p(o, "panelPort", apiSrv != null ? apiSrv.boundPort() : 0);
         J.p(o, "running", !procs.isEmpty());
         J.p(o, "managed", proc != null);
         JSONArray pids = new JSONArray();

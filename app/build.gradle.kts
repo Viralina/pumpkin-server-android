@@ -10,8 +10,8 @@ android {
         applicationId = "com.pumpkin.panel"
         minSdk = 24
         targetSdk = 28
-        versionCode = 7
-        versionName = "1.2.0"
+        versionCode = 8
+        versionName = "1.3.0"
     }
 
     buildTypes {
